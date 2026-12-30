@@ -1,0 +1,19 @@
+# ---- 与智营云无关的工作区内容（不上传 GitHub）----
+.work/
+.workbuddy/
+*.miora
+鹈鹕骑车.html
+
+# 根目录的壁纸与图片处理产物（仅根目录，不影响 docs/assets 内系统截图）
+/Merry_Christmas_4K_壁纸.jpg
+/Merry_Christmas_4K_壁纸.png
+/processed_image_*.jpg
+
+# 小红书文案目录
+小红书文案_*/
+
+# ---- 系统临时 / 缓存 ----
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

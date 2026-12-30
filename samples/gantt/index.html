@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智营云 · 排期甘特图小样（frappe/gantt）</title>
+<link rel="stylesheet" href="vendor/frappe-gantt.css">
+<style>
+  :root{
+    /* 智营云 V2.0：暖灰 / 纸白 / 低饱和砖红 */
+    --red:#a9544e; --red-deep:#8e413c; --red-bg:#f8efed;
+    --ink:#23272b; --text:#33383d; --text-2:#5f666d; --muted:#8a8580;
+    --bg:#f4f4f2; --card:#ffffff; --line:#e4e0d9; --line-soft:#efece7;
+    /* frappe-gantt 主题变量（V2.0 暖灰纸白） */
+    --g-arrow-color:#bdb7af; --g-bar-color:#b9b2a9; --g-bar-border:transparent;
+    --g-tick-color:#f1ede8; --g-tick-color-thick:#e3ddd5; --g-actions-background:#f4f2ef;
+    --g-border-color:#ece7e1; --g-text-muted:#857f78; --g-text-light:#ffffff; --g-text-dark:#2b3036;
+    --g-progress-color:#cfd3d6; --g-handle-color:#3a4046; --g-weekend-label-color:#e8e3dc;
+    --g-expected-progress:#e3e0da; --g-header-background:#ffffff; --g-row-color:#ffffff;
+    --g-row-border-color:#dedad3; --g-today-highlight:#141618; --g-popup-actions:#f1ede8;
+    --g-weekend-highlight-color:#faf8f4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:"MiSans","HarmonyOS Sans SC","PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1460px;margin:0 auto;padding:28px 24px 48px}
+  .hd{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:18px}
+  .kicker{font-size:12.5px;letter-spacing:.18em;color:var(--muted);font-weight:600}
+  h1{margin:8px 0 8px;font-size:30px;color:var(--ink);font-weight:650;letter-spacing:.01em;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  .ver{font-size:13px;font-weight:500;color:var(--text-2);background:#efebe5;border:1px solid var(--line);border-radius:999px;padding:4px 12px;line-height:1.5}
+  .sub{margin:0;color:var(--text-2);font-size:15px;max-width:1060px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+  .toolbar{display:flex;align-items:center;gap:20px;padding:14px 18px;margin-bottom:14px;flex-wrap:wrap}
+  .fld{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--text-2);font-weight:500}
+  select{
+    appearance:none;-webkit-appearance:none;border:1px solid var(--line);background-color:#fff;
+    background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='7'%3E%3Cpath d='M0 0l5.5 7L11 0z' fill='%238a8580'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 12px center;
+    border-radius:8px;padding:9px 34px 9px 14px;font:inherit;font-size:15.5px;color:var(--ink);cursor:pointer;min-width:240px;max-width:360px;
+  }
+  select:focus{outline:none;border-color:var(--red)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+  .seg button{border:0;background:transparent;padding:8px 20px;font:inherit;font-size:15px;color:var(--text-2);cursor:pointer;border-right:1px solid var(--line-soft)}
+  .seg button:last-child{border-right:0}
+  .seg button:hover{color:var(--ink);background:#faf8f5}
+  .seg button.on{background:var(--red);color:#fff;font-weight:600}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 18px;font:inherit;font-size:15px;color:var(--ink);cursor:pointer}
+  .btn:hover{border-color:var(--red);color:var(--red)}
+  .tb-hint{margin-left:auto;font-size:13.5px;color:var(--muted);max-width:560px;text-align:right}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin:2px 4px 12px;font-size:15px;color:var(--text-2)}
+  .legend b{font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+  .legend .dot{display:inline-block;width:16px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+  .dot.done{background:#fff;border:1.5px solid #141618}
+  .dot.doing{background:#d8d8d6;border:1px solid #bdbdba}
+  .dot.late{background:#b0574f}
+  .dot.sum{background:#141618;border-radius:999px}
+  .dot.noplan{background:transparent;border:1.5px dashed #b3ada5}
+  .chart-card{padding:12px 14px 10px;position:relative}
+  #gantt{width:100%;min-height:220px}
+
+  /* ---------- frappe-gantt 外观覆写（V2.0 配色 · 大字号） ---------- */
+  #gantt .gantt-container{border-radius:10px;font-family:inherit}
+  #gantt .gantt-container .grid-header{border-bottom:1px solid var(--line)}
+  #gantt .gantt-container .upper-text{color:#2b3036;font-weight:650;font-size:16px}
+  #gantt .gantt-container .lower-text{color:#7a746d;font-size:14.5px}
+  #gantt .gantt-container .current-date-highlight{background:#141618;color:#fff;border-radius:5px}
+  #gantt .gantt-container .current-highlight{width:2px}
+  #gantt .bar-wrapper .bar{border-radius:5px;outline-color:transparent}
+  /* 三色规则：黑 = 已完成 / 淡灰 = 进行中 / 红 = 已延期（全图仅此三色） */
+  /* 已完成：透明框 + 黑边 + 黑字（不填色） */
+  #gantt .bar-wrapper.st-done .bar{fill:transparent;stroke:#141618;stroke-width:1.6}
+  #gantt .bar-wrapper.st-done .bar-progress{display:none}
+  #gantt .bar-wrapper.st-done .bar-label{fill:#141618;font-weight:600}
+  /* 进行中：淡灰底 + 深灰字 */
+  #gantt .bar-wrapper.st-doing .bar{fill:#d8d8d6;stroke:#c6c6c3;stroke-width:1}
+  #gantt .bar-wrapper.st-doing .bar-progress{fill:#bfbfbc}
+  #gantt .bar-wrapper.st-doing .bar-label{fill:#26292c;font-weight:600}
+  /* 已延期：低饱和砖红 + 白字 */
+  #gantt .bar-wrapper.st-late .bar{fill:#b0574f;stroke:#8e413c;stroke-width:1}
+  #gantt .bar-wrapper.st-late .bar-progress{fill:#8e413c}
+  /* 项目汇总：黑底长条 + 白字加粗（首行分组条） */
+  #gantt .bar-wrapper.proj-sum .bar{fill:#141618;stroke:#141618;stroke-width:0}
+  #gantt .bar-wrapper.proj-sum .bar-progress{display:none}
+  #gantt .bar-wrapper.proj-sum .bar-label{fill:#ffffff;font-weight:650;letter-spacing:.02em}
+  #gantt .bar-label{fill:#ffffff;font-family:inherit;font-size:14.5px;font-weight:500;pointer-events:none;text-anchor:start}
+  #gantt .bar-label.big{fill:#2b3036;font-weight:500;text-anchor:start}
+  #gantt .handle{fill:#ffffff}
+  #gantt .handle.progress{fill:#ffffff}
+
+  /* ---------- 详情弹窗 ---------- */
+  #gantt .gantt-container .popup-wrapper{
+    padding:16px 18px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;
+    box-shadow:0 16px 40px -18px rgba(35,39,43,.42);width:auto;max-width:440px;font-family:inherit;
+  }
+  #gantt .gantt-container .popup-wrapper .title{
+    font-size:17px;font-weight:650;color:var(--ink);line-height:1.5;margin-bottom:4px;
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  }
+  #gantt .gantt-container .popup-wrapper .subtitle{font-size:14px;color:var(--muted);margin-bottom:10px;line-height:1.5}
+  #gantt .gantt-container .popup-wrapper .details{font-size:14.5px;color:var(--text-2);line-height:1.6}
+  .pp-row{display:flex;gap:16px;justify-content:space-between;align-items:baseline;padding:6px 0;border-top:1px dashed var(--line-soft);white-space:nowrap}
+  .pp-row:first-child{border-top:0}
+  .pp-row span{color:var(--muted);font-size:14px}
+  .pp-row b{font-weight:600;color:var(--ink);text-align:right}
+  .pp-row b.em{color:var(--red-deep);font-weight:700}
+  .pp-tag{font-size:12.5px;padding:2px 10px;border-radius:999px;font-weight:650;line-height:1.7;white-space:nowrap}
+  .pp-tag.t-done{background:#fff;color:#141618;border:1px solid #141618}
+  .pp-tag.t-doing{background:#d8d8d6;color:#26292c}
+  .pp-tag.t-late{background:#b0574f;color:#fff}
+
+  /* ---------- 拖动 / 调整后的右上角控制条 ---------- */
+  .gantt-ctrl{
+    position:absolute;top:16px;right:20px;z-index:1400;display:flex;align-items:center;
+    padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px;
+    box-shadow:0 12px 28px -18px rgba(35,39,43,.42);max-width:calc(100% - 40px);
+  }
+  .gantt-ctrl.locked{border-color:#d9b8b3;background:#fbf6f5}
+  .gc-btns{display:flex;gap:6px;flex:none}
+  .gc-btn{
+    border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 14px;font:inherit;
+    font-size:13.5px;color:var(--ink);cursor:pointer;white-space:nowrap;line-height:1.4;
+  }
+  .gc-btn:hover:not(:disabled){border-color:var(--red);color:var(--red)}
+  .gc-btn:disabled{opacity:.38;cursor:not-allowed}
+  .gc-btn.on{background:#f8efed;border-color:#d9b8b3;color:var(--red-deep);font-weight:600}
+  .gc-btn.gc-primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+  .gc-btn.gc-primary:hover:not(:disabled){background:var(--red-deep);border-color:var(--red-deep);color:#fff}
+  #gantt.locked .bar-wrapper{cursor:not-allowed}
+  #gantt.locked .handle{display:none}
+
+  .foot{margin:16px 4px 0;color:var(--muted);font-size:13.5px;line-height:1.85}
+  .foot b{color:var(--text-2);font-weight:650}
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);background:var(--ink);color:#fff;
+    font-size:14.5px;padding:11px 22px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;
+    z-index:9999;max-width:82vw;text-align:center;box-shadow:0 12px 30px -12px rgba(0,0,0,.5);
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:760px){
+    .gantt-ctrl{right:10px;top:10px;max-width:calc(100% - 20px)}
+    .wrap{padding:20px 14px 36px}
+    h1{font-size:24px}
+    .tb-hint{margin-left:0;text-align:left;max-width:none;flex-basis:100%}
+    select{min-width:180px}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hd">
+    <div>
+      <div class="kicker">ZHIYING CLOUD · GANTT SAMPLE</div>
+      <h1>排期甘特图小样 <span class="ver">frappe/gantt 1.4.2 · MIT · 本地 vendor 引入</span></h1>
+      <p class="sub">智营云 · 设计院项目经营管理系统 —— 组件选型小样页（独立文件，不接入正式系统）。数据取自演示快照 2026-12-30：8 个项目、43 个已排期节点；另有 5 个节点未填计划日期（未排期），不画入甘特图。</p>
+    </div>
+  </header>
+
+  <section class="card toolbar">
+    <label class="fld"><span>项目</span><select id="fProj"></select></label>
+    <div class="fld"><span>视图</span>
+      <div class="seg" id="segView">
+        <button type="button" data-view="Day">日</button>
+        <button type="button" data-view="Week">周</button>
+        <button type="button" data-view="Month" class="on">月</button>
+      </div>
+    </div>
+    <button type="button" class="btn" id="btnToday">回到今天</button>
+    <div class="tb-hint">点击任务条看详情 · 甘特图右上角常驻按钮条：还原 / 锁定 / 修改（悬停看状态）· 每项目首行黑长条为「项目汇总」</div>
+  </section>
+
+  <div class="legend">
+    <span><i class="dot done"></i>已完成 <b id="cDone">0</b></span>
+    <span><i class="dot doing"></i>进行中 <b id="cDoing">0</b></span>
+    <span><i class="dot late"></i>已延期 <b id="cLate">0</b></span>
+    <span><i class="dot sum"></i>项目汇总 <b id="cSum">0</b></span>
+    <span><i class="dot noplan"></i>未排期（未画入） <b id="cNo">0</b></span>
+    <span style="margin-left:auto;color:var(--muted)">竖黑线 = 今天（2026-12-30）</span>
+  </div>
+
+  <section class="card chart-card">
+    <div id="gantt"></div>
+    <div class="gantt-ctrl" id="ganttCtrl" role="toolbar" aria-label="排期调整">
+      <div class="gc-btns">
+        <button type="button" class="gc-btn" id="gcRevert" title="还原到拖动前">还原</button>
+        <button type="button" class="gc-btn" id="gcLock" title="锁定排期，禁止拖动与调整进度">锁定</button>
+        <button type="button" class="gc-btn gc-primary" id="gcApply" title="应用本次调整">修改</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">
+    <b>小样口径</b>：① 任务条起止 = 上一节点计划完成日 → 本节点计划完成日（每项目首个节点取计划完成日前 14 天）；正式接入时需给排期节点新增「计划开始日期」字段，并校验 开始 ≤ 完成。② 进度条为示例估算：已完成 100%、已延期 85%、进行中按已过工期折算（0–90%）。③ 颜色 = 状态（透明黑框 已完成 / 淡灰 进行中 / 红 已延期，全图仅此三色）；黑长条 = 项目计划跨度汇总（每项目首行），不可作为节点编辑。④ 拖动控制（仅小样交互）：甘特图右上角常驻操作条 —— <b>还原</b> 回到调整前、<b>修改</b> 应用改动（仅内存，不写回系统）、<b>锁定</b> 禁止拖动与调整进度（再点「解锁」恢复）；无待确认改动时「还原 / 修改」置灰。⑤ 文字自适应：节点文字始终落在条框内，条太窄时自动缩字并以「…」结尾（悬停条可见完整文字），条拉长后自动恢复完整显示。⑥ 库：frappe/gantt 1.4.2（MIT），文件已下载至 <code>vendor/</code>，断网可开；样式通过 CSS 变量（<code>--g-*</code>）与状态类覆写为智营云 V2.0 配色（暖灰 / 纸白 / 低饱和砖红）。
+  </p>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script src="vendor/frappe-gantt.umd.js"></script>
+<script src="gantt-data.js"></script>
+<script>
+(function () {
+  var D = window.GANTT_SAMPLE;
+  var $ = function (s) { return document.querySelector(s); };
+  var state = { proj: (D.projects[0] || {}).id || '', view: 'Month', locked: false };
+  var gantt = null;
+  var toastTimer = null;
+  /* 拖动草稿（未点「修改」前不改写数据）：id -> { start?, end?, progress? } */
+  var draft = {};
+  var pendingId = null;
+  var dragActive = false;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function toast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 2800);
+  }
+  function fmtDate(v) {
+    if (v instanceof Date) {
+      var y = v.getFullYear(), m = String(v.getMonth() + 1).padStart(2, '0'), d = String(v.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + d;
+    }
+    return String(v == null ? '' : v).slice(0, 10);
+  }
+
+  /* 让每条任务条的文字始终落在框内：文字超条宽时逐字缩短（最少保留 1 字 + 省略号），
+     条拉长后自动恢复完整文字；完整文字存 title 悬停可见。 */
+  var _labelCtx = null;
+  function textPx(txt, fontSize) {
+    if (!_labelCtx) { var c = document.createElement('canvas'); _labelCtx = c.getContext('2d'); }
+    _labelCtx.font = '500 ' + fontSize + 'px "MiSans","HarmonyOS Sans SC","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif';
+    return _labelCtx.measureText(txt).width;
+  }
+  function fitLabels() {
+    if (!gantt) return;
+    var bars = gantt.$svg && gantt.$svg.querySelectorAll('.bar-wrapper');
+    if (!bars || !bars.length) return;
+    var pad = 8, gap = 6; // 条内左右内边距、条宽安全余量
+    bars.forEach(function (w) {
+      var label = w.querySelector('.bar-label');
+      var bar = w.querySelector('.bar');
+      if (!label || !bar) return;
+      var full = label.getAttribute('data-full');
+      if (!full) { full = label.textContent; label.setAttribute('data-full', full); }
+      if (!full) return;
+      var bw = bar.getBBox ? bar.getBBox().width : 0;
+      if (bw <= 0) return;
+      // 文字锚定条内左端 + 内边距，禁止库把 x 设到条中心/右侧
+      var bx = bar.getBBox ? bar.getBBox().x : 0;
+      label.setAttribute('x', bx + pad);
+      var maxW = bw - pad * 2 - gap;
+      var fs = 14.5;
+      var txt = full;
+      if (textPx(full, fs) > maxW) {
+        var chars = Array.from(full);
+        for (var i = chars.length; i > 0; i--) {
+          var t = chars.slice(0, i).join('') + '…';
+          if (textPx(t, fs) <= maxW) { txt = t; break; }
+        }
+        if (txt === full) txt = Array.from(full)[0] + '…';
+      }
+      if (label.textContent !== txt) label.textContent = txt;
+      label.setAttribute('title', full);
+    });
+  }
+
+  var nodeById = {}, projById = {};
+  D.nodes.forEach(function (n) { nodeById[n.id] = n; });
+  D.projects.forEach(function (p) { projById[p.id] = p; });
+
+  function visibleProjects() {
+    return D.projects.filter(function (p) { return p.id === state.proj; });
+  }
+  function effOf(n) {
+    var d = draft[n.id] || {};
+    return {
+      start: d.start != null ? d.start : n.start,
+      end: d.end != null ? d.end : n.end,
+      progress: d.progress != null ? d.progress : n.progress
+    };
+  }
+
+  function buildTasks() {
+    var list = [];
+    visibleProjects().forEach(function (p) {
+      var ns = D.nodes.filter(function (n) { return n.pid === p.id; });
+      if (!ns.length) return;
+      var minS = null, maxE = null;
+      ns.forEach(function (n) {
+        var e = effOf(n);
+        if (minS === null || e.start < minS) minS = e.start;
+        if (maxE === null || e.end > maxE) maxE = e.end;
+      });
+      list.push({
+        id: 'sum_' + p.id, name: p.code + ' ' + p.short,
+        start: minS, end: maxE, progress: 0, custom_class: 'proj-sum', isSum: true
+      });
+      ns.forEach(function (n) {
+        var e = effOf(n);
+        list.push({ id: n.id, name: n.name, start: e.start, end: e.end, progress: e.progress, custom_class: n.cls });
+      });
+    });
+    return list;
+  }
+
+  function popup(ctx) {
+    var t = ctx.task;
+    if (t.isSum) {
+      var p = projById[String(t.id).replace(/^sum_/, '')];
+      if (!p) return false;
+      ctx.set_title(esc(p.name));
+      ctx.set_subtitle(esc(p.code) + ' · ' + esc(p.deptName) + ' · 主管 ' + esc(p.zg) + ' / 副主管 ' + esc(p.fzg));
+      ctx.set_details(
+        '<div class="pp-row"><span>项目阶段</span><b>' + esc(p.status) + '</b></div>' +
+        '<div class="pp-row"><span>排期节点</span><b>' + p.nDone + ' / ' + p.nPlanned + ' 已完成' + (p.nLate ? ' · 延期 ' + p.nLate : '') + '</b></div>' +
+        '<div class="pp-row"><span>计划跨度</span><b>' + esc(p.start) + ' → ' + esc(p.end) + '</b></div>'
+      );
+      return;
+    }
+    var n = nodeById[t.id];
+    if (!n) return false;
+    var e = effOf(n);
+    var tagCls = n.status === '已完成' ? 't-done' : (n.status === '已延期' ? 't-late' : 't-doing');
+    ctx.set_title(esc(n.name) + '<span class="pp-tag ' + tagCls + '">' + esc(n.status) + '</span>');
+    ctx.set_subtitle(esc(n.projectCode) + ' · ' + esc(n.projectName));
+    ctx.set_details(
+      '<div class="pp-row"><span>节点类型</span><b>' + esc(n.type) + ' · ' + esc(n.owner) + '</b></div>' +
+      '<div class="pp-row"><span>计划起止</span><b>' + esc(e.start) + ' → ' + esc(e.end) + '</b></div>' +
+      '<div class="pp-row"><span>实际完成</span><b>' + esc(n.actualDate || '—') + '</b></div>' +
+      (n.late ? '<div class="pp-row"><span>延期</span><b class="em">' + n.late + ' 天</b></div>' : '') +
+      '<div class="pp-row"><span>进度（示例）</span><b>' + e.progress + '%</b></div>'
+    );
+  }
+
+  /* 自定义视图刻度：中文 / 简洁日期标签（替代库内置的月份英文/Intl 格式） */
+  /* 顺序注意：库会强制默认 view_mode = view_modes[0]，故把「月」放第一位作为默认视图 */
+  var VIEW_MODES = [
+    {
+      name: 'Month', padding: '2m', step: '1m', column_width: 120, date_format: 'YYYY-MM',
+      lower_text: function (d) { return (d.getMonth() + 1) + '月'; },
+      upper_text: function (d, ld) { return (!ld || d.getFullYear() !== ld.getFullYear()) ? d.getFullYear() + '年' : ''; },
+      thick_line: function (d) { return d.getMonth() % 3 === 0; },
+      snap_at: '7d'
+    },
+    {
+      name: 'Week', padding: '1m', step: '7d', date_format: 'YYYY-MM-DD', column_width: 132,
+      lower_text: function (d) {
+        var e = new Date(d.getTime()); e.setDate(e.getDate() + 6);
+        return (d.getMonth() + 1) + '/' + d.getDate() + ' – ' + (e.getMonth() + 1) + '/' + e.getDate();
+      },
+      upper_text: function (d, ld) { return (!ld || d.getMonth() !== ld.getMonth()) ? d.getFullYear() + '年' + (d.getMonth() + 1) + '月' : ''; },
+      thick_line: function (d) { return d.getDate() >= 1 && d.getDate() <= 7; },
+      upper_text_frequency: 4
+    },
+    {
+      name: 'Day', padding: '7d', step: '1d', date_format: 'YYYY-MM-DD',
+      lower_text: function (d, ld) { return (!ld || d.getDate() !== ld.getDate()) ? String(d.getDate()) : ''; },
+      upper_text: function (d, ld) { return (!ld || d.getMonth() !== ld.getMonth()) ? (d.getMonth() + 1) + '月' : ''; },
+      thick_line: function (d) { return d.getDay() === 1; }
+    }
+  ];
+
+  function ganttOptions() {
+    return {
+      view_mode: state.view,
+      view_modes: VIEW_MODES,
+      language: 'zh-CN',
+      bar_height: 32,
+      bar_corner_radius: 5,
+      upper_header_height: 50,
+      lower_header_height: 40,
+      container_height: '68vh',
+      today_button: false,
+      view_mode_select: false,
+      scroll_to: 'start',
+      infinite_padding: false,
+      popup_on: 'click',
+      popup: popup,
+      on_date_change: function (task, start, end) {
+        if (task.isSum) { toast('「' + task.name + '」为项目汇总条，不可拖动'); refreshChart(); return; }
+        if (state.locked) { toast('排期已锁定：先点右上角「解锁」再拖动'); refreshChart(); return; }
+        draft[task.id] = draft[task.id] || {};
+        draft[task.id].start = fmtDate(start);
+        draft[task.id].end = fmtDate(end);
+        pendingId = task.id;
+        refreshCtrl();
+        requestAnimationFrame(fitLabels);
+        toast('已调整为 ' + fmtDate(start) + ' → ' + fmtDate(end) + '，右上角可选 还原 / 锁定 / 修改');
+      },
+      on_progress_change: function (task, progress) {
+        if (task.isSum) return;
+        if (state.locked) { toast('排期已锁定：先点右上角「解锁」再调整进度'); refreshChart(); return; }
+        draft[task.id] = draft[task.id] || {};
+        draft[task.id].progress = Math.round(progress);
+        pendingId = task.id;
+        refreshCtrl();
+        requestAnimationFrame(fitLabels);
+        toast('进度已调整为 ' + Math.round(progress) + '%，右上角可选 还原 / 锁定 / 修改');
+      }
+    };
+  }
+
+  /* ---------------- 面板右上角控制条：还原 / 锁定 / 修改 ---------------- */
+  var ctrlEl = $('#ganttCtrl');
+  var btnRevert = $('#gcRevert'), btnLock = $('#gcLock'), btnApply = $('#gcApply');
+
+  function pendText() {
+    var d = draft[pendingId] || {}, n = nodeById[pendingId] || {};
+    var parts = [];
+    if (d.start != null) parts.push(d.start + ' → ' + d.end);
+    if (d.progress != null) parts.push('进度 ' + d.progress + '%');
+    var orig = [];
+    if (d.start != null) orig.push('原 ' + n.start + ' → ' + n.end);
+    if (d.progress != null) orig.push('原 ' + n.progress + '%');
+    return { main: parts.join(' · '), orig: orig.join(' · ') };
+  }
+
+  function refreshCtrl() {
+    var d = pendingId ? draft[pendingId] : null;
+    var hasPending = !!(d && (d.start != null || d.progress != null));
+    ctrlEl.classList.add('on');
+    ctrlEl.classList.toggle('locked', state.locked);
+    btnLock.textContent = state.locked ? '解锁' : '锁定';
+    btnLock.classList.toggle('on', state.locked);
+    btnLock.title = state.locked ? '解锁后可继续拖动 / 调整进度' : '锁定排期：禁止拖动与调整进度';
+    btnRevert.disabled = !hasPending;
+    btnApply.disabled = !hasPending;
+    var n = pendingId ? nodeById[pendingId] : null;
+    var tip;
+    if (hasPending) {
+      var t = pendText();
+      tip = '已调整「' + (n ? n.name : pendingId) + '」：' + t.main + (t.orig ? '（' + t.orig + '）' : '');
+    } else if (state.locked) {
+      tip = '排期已锁定：不可拖动任务条、不可调整进度';
+    } else {
+      tip = '拖动任务条 / 进度把手后可 还原 / 修改';
+    }
+    btnRevert.title = '还原到拖动前' + (hasPending ? '（' + tip + '）' : '（暂无待确认调整）');
+    btnApply.title = '应用本次调整' + (hasPending ? '（' + tip + '）' : '（暂无待确认调整）');
+  }
+
+  function actRevert() {
+    if (!pendingId || !draft[pendingId]) return;
+    var nm = nodeById[pendingId] ? nodeById[pendingId].name : pendingId;
+    delete draft[pendingId];
+    var rest = Object.keys(draft);
+    pendingId = rest.length ? rest[rest.length - 1] : null;
+    refreshChart();
+    refreshCtrl();
+    toast('已还原「' + nm + '」至调整前');
+  }
+
+  function actApply() {
+    if (!pendingId || !draft[pendingId]) return;
+    var n = nodeById[pendingId], d = draft[pendingId];
+    if (!n) return;
+    var what = d.start != null ? (d.start + ' → ' + d.end) : ('进度 ' + n.progress + '% → ' + d.progress + '%');
+    if (d.start != null) { n.start = d.start; n.end = d.end; n.planDate = d.end; }
+    if (d.progress != null) n.progress = d.progress;
+    delete draft[pendingId];
+    pendingId = null;
+    refreshChart();
+    refreshCtrl();
+    toast('修改已应用：「' + n.name + '」' + what + '（小样仅内存生效，未写回系统）');
+  }
+
+  function actLock() {
+    state.locked = !state.locked;
+    var g = $('#gantt');
+    if (g) g.classList.toggle('locked', state.locked);
+    refreshCtrl();
+    toast(state.locked ? '排期已锁定：拖动任务条与调整进度将被拦截；点「解锁」恢复' : '排期已解锁，可继续拖动与调整进度');
+  }
+
+  /* 拖动过程探测：按住任务条移动超过阈值即显示控制条 */
+  (function bindDragDetect() {
+    var g = $('#gantt');
+    var down = null;
+    g.addEventListener('pointerdown', function (e) {
+      var wrap = e.target && e.target.closest ? e.target.closest('.bar-wrapper') : null;
+      if (!wrap) return;
+      if (wrap.classList && wrap.classList.contains('proj-sum')) return;
+      if (state.locked) return;
+      down = { x: e.clientX, y: e.clientY };
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (!down || dragActive) return;
+      if (Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 6) {
+        dragActive = true;
+        refreshCtrl();
+      }
+    });
+    document.addEventListener('pointerup', function () {
+      if (!down) return;
+      down = null;
+      if (dragActive) {
+        dragActive = false;
+        setTimeout(refreshCtrl, 40);
+      }
+    });
+  })();
+
+  btnRevert.addEventListener('click', actRevert);
+  btnApply.addEventListener('click', actApply);
+  btnLock.addEventListener('click', actLock);
+
+  /* ---------------- 统计与刷新 ---------------- */
+  function updateStats() {
+    var ids = {};
+    visibleProjects().forEach(function (p) { ids[p.id] = 1; });
+    var c = { done: 0, doing: 0, late: 0 }, noplan = 0, sum = 0;
+    D.nodes.forEach(function (n) {
+      if (!ids[n.pid]) return;
+      if (n.status === '已完成') c.done++;
+      else if (n.status === '已延期') c.late++;
+      else c.doing++;
+    });
+    visibleProjects().forEach(function (p) { sum++; noplan += Math.max(0, p.nTotal - p.nPlanned); });
+    $('#cDone').textContent = c.done;
+    $('#cDoing').textContent = c.doing;
+    $('#cLate').textContent = c.late;
+    $('#cSum').textContent = sum;
+    $('#cNo').textContent = noplan;
+  }
+
+  function refreshChart() {
+    var tasks = buildTasks();
+    if (!gantt) gantt = new Gantt('#gantt', tasks, ganttOptions());
+    else gantt.refresh(tasks);
+    updateStats();
+    requestAnimationFrame(function () { requestAnimationFrame(fitLabels); });
+  }
+
+  /* ---------------- 初始化控件 ---------------- */
+  var sel = $('#fProj');
+  sel.innerHTML = D.projects.map(function (p) {
+    return '<option value="' + esc(p.id) + '">' + esc(p.code) + ' ' + esc(p.short) + ' · ' + esc(p.deptName) + '</option>';
+  }).join('');
+  if (!projById[state.proj]) state.proj = D.projects.length ? D.projects[0].id : '';
+  sel.value = state.proj;
+  sel.addEventListener('change', function () {
+    var had = Object.keys(draft).length > 0;
+    state.proj = sel.value;
+    draft = {}; pendingId = null; dragActive = false;
+    refreshChart();
+    refreshCtrl();
+    if (had) toast('已切换项目，未应用的调整已清空');
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('#segView button'), function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-view');
+      if (state.view === v) return;
+      state.view = v;
+      Array.prototype.forEach.call(document.querySelectorAll('#segView button'), function (x) {
+        x.classList.toggle('on', x === b);
+      });
+      if (gantt) gantt.change_view_mode(v, true);
+      requestAnimationFrame(function () { requestAnimationFrame(fitLabels); });
+    });
+  });
+
+  $('#btnToday').addEventListener('click', function () {
+    if (gantt) gantt.scroll_current();
+  });
+
+  refreshChart();
+  refreshCtrl();
+})();
+</script>
+</body>
+</html>
